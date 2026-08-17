@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EPF | European Professional Football</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+:root{
+  --black:#020304;
+  --void:#01070a;
+  --panel:#0a1016;
+  --panel2:#0d1b17;
+  --gray:rgba(255,255,255,0.05);
+  --gray-border:rgba(255,255,255,0.10);
+  --white:#f2f6fa;
+  --white-dim:rgba(242,246,250,0.58);
+  --blue:#1855c4;
+  --blue-glow:#3b7bff;
+  --lime:#baff3d;
+  --teal:#20e0a6;
+  --radius:18px;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--black);color:var(--white);font-family:'Rajdhani',sans-serif;overflow-x:hidden;min-height:100vh;}
+h1,h2,h3,.display{font-family:'Bebas Neue',sans-serif;letter-spacing:1px;}
+.mono{font-family:'Space Mono',monospace;}
+b,strong{color:var(--white);font-weight:700;}
+img{-webkit-user-drag:none;user-select:none;}
+::-webkit-scrollbar{width:9px;}
+::-webkit-scrollbar-track{background:var(--void);}
+::-webkit-scrollbar-thumb{background:var(--blue);border-radius:5px;}
+
+/* ============ BACKGROUND ============ */
+#bg-canvas{position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;background:
+  radial-gradient(ellipse 900px 600px at 18% -6%, rgba(59,123,255,0.16), transparent 60%),
+  radial-gradient(ellipse 700px 500px at 100% 10%, rgba(32,224,166,0.08), transparent 55%),
+  radial-gradient(ellipse at 50% 100%, #061018 0%, #020304 55%, #000 100%);}
+#grid-overlay{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.35;
+  background-image:linear-gradient(rgba(59,123,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(59,123,255,0.06) 1px, transparent 1px);
+  background-size:46px 46px; mask-image:radial-gradient(ellipse 900px 700px at 50% 0%, #000 20%, transparent 75%);}
+#icon-field{position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;overflow:hidden;pointer-events:none;}
+.float-icon{position:absolute;opacity:0.1;animation:drift linear infinite;}
+@keyframes drift{0%{transform:translate(0,0) rotate(0deg);}50%{transform:translate(30px,-40px) rotate(180deg);}100%{transform:translate(0,0) rotate(360deg);}}
+
+/* ============ LOADING SCREEN ============ */
+#loading-screen{position:fixed;inset:0;z-index:1000;background:#010305;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;overflow:hidden;transition:opacity .7s var(--ease), visibility .7s var(--ease);}
+#loading-screen.hide{opacity:0;visibility:hidden;pointer-events:none;}
+#loading-screen::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%, rgba(59,123,255,0.14), transparent 60%);}
+.ls-scanlines{position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background:repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px);}
+.ls-flash{position:absolute;inset:0;background:#eaf3ff;opacity:0;z-index:5;pointer-events:none;}
+.ls-flash.pop{animation:flashPop .6s ease-out forwards;}
+@keyframes flashPop{0%{opacity:0;}12%{opacity:1;}100%{opacity:0;transform:scale(1.4);}}
+
+.kickoff-ring{position:relative;width:168px;height:168px;display:flex;align-items:center;justify-content:center;transition:transform .55s var(--ease), opacity .55s var(--ease);}
+.kickoff-ring.finish{transform:scale(1.7);opacity:0;}
+.kickoff-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);}
+.kickoff-ring .ring-bg{fill:none;stroke:rgba(255,255,255,0.08);stroke-width:2.4;}
+.kickoff-ring .ring-fg{fill:none;stroke:url(#ringGrad);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:437;stroke-dashoffset:437;filter:drop-shadow(0 0 8px rgba(59,123,255,.8));}
+.load-crest{width:96px;height:96px;position:relative;animation:crestPulse 2.2s ease-in-out infinite;}
+.load-crest img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 20px rgba(59,123,255,.55));}
+.load-crest .crest-black{position:absolute;inset:0;opacity:0;animation:crestFlicker 2.2s ease-in-out infinite;}
+@keyframes crestPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+@keyframes crestFlicker{0%,38%,42%,100%{opacity:0;}40%{opacity:1;}}
+
+.ls-pct{position:absolute;bottom:-42px;left:50%;transform:translateX(-50%);font-family:'Space Mono',monospace;font-size:13px;letter-spacing:3px;color:var(--blue-glow);}
+.ls-label-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;transition:opacity .5s, transform .5s;}
+.ls-label-wrap.finish{opacity:0;transform:translateY(10px);}
+.ls-tag{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:9px;color:var(--white);}
+.ls-sub{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:4px;color:var(--white-dim);text-transform:uppercase;}
+.ls-sub .blink{animation:blink 1s steps(1) infinite;color:var(--lime);}
+@keyframes blink{50%{opacity:0;}}
+
+/* ============ NAV ============ */
+header{position:fixed;top:0;left:0;right:0;z-index:500;display:flex;align-items:center;justify-content:space-between;padding:14px 5%;background:rgba(2,3,4,0.6);backdrop-filter:blur(16px);border-bottom:1px solid var(--gray-border);opacity:0;transform:translateY(-20px);transition:opacity .7s var(--ease), transform .7s var(--ease);}
+header.show{opacity:1;transform:translateY(0);}
+.nav-brand{display:flex;align-items:center;gap:10px;}
+.nav-brand img{height:32px;width:32px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(59,123,255,0.5));}
+.nav-brand .nav-title{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:1px;}
+.nav-brand .nav-title span{color:var(--blue-glow);}
+.discord-btn{
+  display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:22px;
+  background:var(--blue);color:#fff;text-decoration:none;font-weight:700;font-size:13px;
+  box-shadow:0 4px 14px rgba(24,85,196,0.4);transition:transform .3s var(--ease), box-shadow .3s;
+}
+.discord-btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(24,85,196,0.55);}
+
+/* ============ LAYOUT ============ */
+main{position:relative;z-index:2;padding-top:86px;}
+.container{max-width:1180px;margin:0 auto;padding:0 5%;}
+.reveal{opacity:0;transform:translateY(24px) scale(0.97);}
+body.site-revealed .reveal{animation:revealUp .85s var(--ease) forwards;}
+body.site-revealed .hero-logo.reveal{animation-delay:.05s;}
+body.site-revealed .hero h1.reveal{animation-delay:.2s;}
+body.site-revealed .hero p.tagline.reveal{animation-delay:.32s;}
+body.site-revealed .hero-buttons.reveal{animation-delay:.42s;}
+@keyframes revealUp{0%{opacity:0;transform:translateY(24px) scale(0.97);}60%{opacity:1;}100%{opacity:1;transform:translateY(0) scale(1);}}
+
+/* scroll-triggered reveal for dashboard cards */
+.sr{opacity:0;transform:translateY(30px);transition:opacity .7s var(--ease-out), transform .7s var(--ease-out);}
+.sr.in{opacity:1;transform:translateY(0);}
+
+/* ============ HERO ============ */
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:52px 5% 30px;}
+.hero-logo{width:112px;height:112px;margin-bottom:16px;animation:floatLogo 5s ease-in-out infinite;}
+.hero-logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 22px rgba(59,123,255,0.4));}
+@keyframes floatLogo{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+.hero h1{font-size:clamp(24px,5vw,40px);text-shadow:0 0 18px rgba(59,123,255,0.4);}
+.hero h1 .sep{color:var(--blue-glow);margin:0 10px;}
+.hero p.tagline{margin-top:12px;font-size:15px;color:var(--white-dim);max-width:520px;line-height:1.6;}
+.hero-buttons{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:20px;}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 24px;border-radius:26px;text-decoration:none;font-weight:700;font-size:13.5px;letter-spacing:0.4px;border:1px solid var(--gray-border);cursor:pointer;transition:transform .3s var(--ease), box-shadow .3s, background .3s;}
+.btn-primary{background:var(--blue);color:#fff;border:none;box-shadow:0 6px 20px rgba(24,85,196,0.35);}
+.btn-primary:hover{transform:translateY(-3px);box-shadow:0 10px 28px rgba(24,85,196,0.5);}
+.btn-outline{background:var(--gray);color:var(--white);}
+.btn-outline:hover{transform:translateY(-3px);background:rgba(59,123,255,0.14);border-color:var(--blue-glow);}
+
+/* ============ MARQUEE (tackyleague-style photo strips) ============ */
+.marquee-section{position:relative;padding:8px 0;margin:26px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);}
+.marquee-track{display:flex;gap:16px;width:max-content;animation:scrollLeft 38s linear infinite;}
+.marquee-track.rev{animation:scrollRight 34s linear infinite;}
+.marquee-section:hover .marquee-track{animation-play-state:paused;}
+@keyframes scrollLeft{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+@keyframes scrollRight{from{transform:translateX(-50%);}to{transform:translateX(0);}}
+.mq-card{flex:0 0 auto;width:230px;height:150px;border-radius:14px;overflow:hidden;position:relative;border:1px solid var(--gray-border);background:var(--panel);
+  transform:rotate(var(--tilt,0deg));transition:transform .35s var(--ease), border-color .35s;}
+.mq-card:hover{transform:rotate(0deg) scale(1.05);border-color:var(--blue-glow);z-index:2;}
+.mq-card img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.05) contrast(1.03);}
+.mq-card .mq-tag{position:absolute;bottom:8px;left:8px;font-family:'Space Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);padding:3px 8px;border-radius:20px;border:1px solid rgba(255,255,255,.15);}
+
+/* ============ SECTION TITLE ============ */
+.section-title{text-align:center;margin:50px 0 26px;}
+.section-title .eyebrow{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:4px;text-transform:uppercase;color:var(--teal);margin-bottom:8px;}
+.section-title h2{font-size:30px;}
+.section-title p{color:var(--white-dim);font-size:12.5px;margin-top:6px;letter-spacing:1.2px;}
+
+/* ============ BENTO DASHBOARD (all panels visible, no swiping) ============ */
+.dash-grid{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:18px;
+  margin-bottom:70px;
+}
+.dcard{
+  background:linear-gradient(180deg, var(--panel), rgba(10,16,22,0.75));
+  border:1px solid var(--gray-border);border-radius:var(--radius);
+  padding:20px 20px 22px;position:relative;overflow:hidden;
+  transition:border-color .35s var(--ease), transform .35s var(--ease), box-shadow .35s var(--ease);
+}
+.dcard::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--blue-glow),var(--teal));opacity:.55;}
+.dcard:hover{border-color:rgba(59,123,255,0.45);transform:translateY(-4px);box-shadow:0 16px 34px rgba(0,0,0,.4);}
+.dcard-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.dcard-head h3{font-size:20px;display:flex;align-items:center;gap:8px;}
+.dcard-head .dc-count{font-family:'Space Mono',monospace;font-size:10px;color:var(--white-dim);letter-spacing:1px;border:1px solid var(--gray-border);border-radius:20px;padding:3px 9px;}
+
+.c-fixtures{grid-column:span 6;}
+.c-results{grid-column:span 6;}
+.c-teams{grid-column:span 12;}
+.c-scorers{grid-column:span 4;}
+.c-assists{grid-column:span 4;}
+.c-cleansheets{grid-column:span 4;}
+.c-table{grid-column:span 12;}
+
+@media (max-width:900px){
+  .c-fixtures,.c-results,.c-scorers,.c-assists,.c-cleansheets{grid-column:span 12;}
+}
+
+/* ---- Fixtures: ticket cards ---- */
+.ticket-list{display:flex;flex-direction:column;gap:12px;}
+.ticket{
+  display:flex;align-items:center;background:linear-gradient(90deg, rgba(24,85,196,0.12), transparent);
+  border:1px solid var(--gray-border);border-left:4px solid var(--blue-glow);border-radius:12px;
+  padding:16px 18px;gap:14px;
+}
+.ticket-teams{flex:1;display:flex;align-items:center;justify-content:center;gap:14px;font-weight:700;font-size:15px;}
+.ticket-teams .vs{font-family:'Bebas Neue',sans-serif;color:var(--white-dim);font-size:12px;}
+.ticket-meta{text-align:right;flex-shrink:0;}
+.ticket-meta .t-date{font-size:12px;color:var(--white-dim);}
+.ticket-meta .t-time{font-family:'Bebas Neue',sans-serif;font-size:19px;}
+
+/* ---- Results: score tiles ---- */
+.score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;}
+.score-tile{background:rgba(255,255,255,0.03);border:1px solid var(--gray-border);border-radius:14px;padding:16px;text-align:center;}
+.score-tile .s-date{font-size:11px;color:var(--white-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.score-tile .s-teams{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:13.5px;}
+.score-tile .s-score{font-family:'Bebas Neue',sans-serif;font-size:26px;color:var(--blue-glow);margin:6px 0;}
+
+/* ---- Teams: crest grid ---- */
+.team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;}
+.team-card{background:rgba(255,255,255,0.03);border:1px solid var(--gray-border);border-radius:14px;padding:20px 14px;text-align:center;transition:transform .3s var(--ease), border-color .3s;}
+.team-card:hover{transform:translateY(-5px);border-color:rgba(59,123,255,0.4);}
+.team-crest-icon{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle, rgba(24,85,196,0.35), rgba(24,85,196,0.08));border:1.5px solid var(--blue-glow);display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:15px;margin:0 auto 10px;}
+.team-card .t-name{font-weight:700;font-size:14.5px;}
+.team-card .t-meta{font-size:11px;color:var(--white-dim);margin-top:4px;}
+
+/* ---- Leaderboards (scorers / assists / clean sheets) ---- */
+.leader-list{display:flex;flex-direction:column;gap:10px;}
+.leader-row{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,0.03);border:1px solid var(--gray-border);border-radius:12px;padding:12px 16px;}
+.leader-rank{font-family:'Bebas Neue',sans-serif;font-size:20px;width:34px;text-align:center;color:var(--white-dim);}
+.leader-row:nth-child(1) .leader-rank{color:#ffd447;}
+.leader-row:nth-child(2) .leader-rank{color:#cfd8e3;}
+.leader-row:nth-child(3) .leader-rank{color:#e0a06a;}
+.leader-info{flex:1;}
+.leader-info .l-name{font-weight:700;font-size:14.5px;}
+.leader-info .l-team{font-size:11.5px;color:var(--white-dim);}
+.leader-stat{font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--blue-glow);}
+
+/* ---- League table ---- */
+table{width:100%;border-collapse:collapse;min-width:520px;}
+thead th{text-align:left;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--white-dim);padding:9px 10px;border-bottom:1px solid var(--gray-border);}
+tbody td{padding:11px 10px;font-size:14px;border-bottom:1px solid rgba(255,255,255,0.06);color:var(--white-dim);}
+tbody tr{transition:background .2s;}
+tbody tr:hover{background:rgba(59,123,255,0.06);}
+tbody tr.zone-top td:first-child{box-shadow:inset 3px 0 0 #5cd68a;}
+tbody tr.zone-bottom td:first-child{box-shadow:inset 3px 0 0 #ff6b6b;}
+tbody td.rank{font-family:'Bebas Neue',sans-serif;color:var(--blue-glow);font-size:15px;}
+tbody td.strong-cell{color:#fff;font-weight:700;}
+.table-scroll{overflow-x:auto;}
+
+.empty-note{text-align:center;padding:36px 20px;font-style:italic;color:var(--white-dim);}
+
+@media (max-width:520px){
+  .dcard{padding:16px;}
+}
+
+/* ============ FOOTER ============ */
+footer{position:relative;border-top:1px solid var(--gray-border);padding:44px 5% 30px;text-align:center;color:var(--white-dim);font-size:13px;letter-spacing:0.5px;background:rgba(1,4,6,0.6);overflow:hidden;}
+footer .foot-stamp{position:absolute;right:-40px;bottom:-60px;width:220px;height:220px;opacity:.05;pointer-events:none;}
+footer .foot-brand{font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--blue-glow);margin-bottom:6px;position:relative;}
+footer .foot-orn{margin:14px auto;width:60px;height:1px;background:linear-gradient(90deg,transparent,var(--blue-glow),transparent);position:relative;}
+footer .foot-line{position:relative;}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="grid-overlay"></div>
+<div id="icon-field"></div>
+
+<!-- LOADING SCREEN -->
+<div id="loading-screen">
+  <div class="ls-scanlines"></div>
+  <div class="ls-flash" id="ls-flash"></div>
+
+  <div class="kickoff-ring" id="kickoff-ring">
+    <svg viewBox="0 0 150 150">
+      <defs>
+        <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3b7bff"/>
+          <stop offset="100%" stop-color="#20e0a6"/>
+        </linearGradient>
+      </defs>
+      <circle class="ring-bg" cx="75" cy="75" r="69.6"/>
+      <circle class="ring-fg" id="ring-fg" cx="75" cy="75" r="69.6"/>
+    </svg>
+    <div class="load-crest">
+      <img src="logo.png" alt="EPF logo">
+      <img class="crest-black" src="assets/logo-black.webp" alt="">
+    </div>
+    <div class="ls-pct" id="ls-pct">00%</div>
+  </div>
+
+  <div class="ls-label-wrap" id="ls-label-wrap">
+    <div class="ls-tag">EPF</div>
+    <div class="ls-sub">KICKOFF IN PROGRESS <span class="blink">●</span></div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header id="site-header">
+  <div class="nav-brand">
+    <img src="logo.png" alt="EPF logo">
+    <div class="nav-title">EPF <span>| European Professional Football</span></div>
+  </div>
+  <a class="discord-btn" href="https://discord.gg/Dn62CeCSx" target="_blank">🎮 Join Discord</a>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="hero-logo reveal"><img src="logo.png" alt="EPF logo"></div>
+    <h1 class="reveal">EPF <span class="sep">|</span> European Professional Football</h1>
+    <p class="tagline reveal">The home of competitive football — <b>Fixtures</b>, <b>Results</b>, <b>Teams</b> and full league <b>Stats</b>, all in one place.</p>
+    <div class="hero-buttons reveal">
+      <a class="btn btn-primary" href="https://discord.gg/Dn62CeCSx" target="_blank">🎮 Join Discord</a>
+      <a class="btn btn-outline" onclick="scrollToDash()">📊 View League Hub</a>
+    </div>
+  </div>
+
+  <!-- MARQUEE 1 -->
+  <div class="marquee-section">
+    <div class="marquee-track" id="mq-1"></div>
+  </div>
+  <!-- MARQUEE 2 (reverse) -->
+  <div class="marquee-section">
+    <div class="marquee-track rev" id="mq-2"></div>
+  </div>
+
+  <div class="container">
+    <div class="section-title reveal" id="hub">
+      <div class="eyebrow">// League Hub</div>
+      <h2>Everything about EPF, at a glance</h2>
+      <p>No swiping — the full dashboard, right here</p>
+    </div>
+
+    <div class="dash-grid" id="dash-grid"></div>
+  </div>
+</main>
+
+<footer>
+  <img class="foot-stamp" src="assets/logo-black.webp" alt="">
+  <div class="foot-brand foot-line">EPF — European Professional Football</div>
+  <div class="foot-orn"></div>
+  <div class="foot-line">Fair play · Real competition · Join the community on Discord</div>
+</footer>
+
+<script>
+/* ==================================================================
+   DATA — edit these arrays with real league data.
+   Terminology: use "Team" for clubs and "Player" for athletes everywhere.
+================================================================== */
+const FIXTURES = [
+  { home:"Team Alpha", away:"Team Nova", date:"Aug 22", time:"20:00" },
+  { home:"Team Ridge", away:"Team Vantage", date:"Aug 23", time:"19:30" },
+  { home:"Team Crown", away:"Team Union", date:"Aug 24", time:"21:00" },
+];
+
+const RESULTS = [
+  { home:"Team Alpha", homeScore:2, away:"Team Nova", awayScore:1, date:"Aug 15" },
+  { home:"Team Ridge", homeScore:0, away:"Team Vantage", awayScore:0, date:"Aug 15" },
+  { home:"Team Crown", homeScore:3, away:"Team Union", awayScore:2, date:"Aug 16" },
+];
+
+const TEAMS = [
+  { name:"Team Alpha", founded:"2024", players:18 },
+  { name:"Team Nova",  founded:"2024", players:17 },
+  { name:"Team Ridge", founded:"2025", players:16 },
+  { name:"Team Vantage",founded:"2024", players:19 },
+  { name:"Team Crown", founded:"2025", players:18 },
+  { name:"Team Union", founded:"2024", players:17 },
+];
+
+const TOP_SCORERS = [
+  // { rank:1, player:"Player Name", team:"Team Alpha", goals:9 },
+];
+
+const TOP_ASSISTS = [
+  // { rank:1, player:"Player Name", team:"Team Alpha", assists:6 },
+];
+
+const CLEAN_SHEETS = [
+  // { rank:1, player:"Player Name", team:"Team Alpha", cleanSheets:4 },
+];
+
+const LEAGUE_TABLE = [
+  { pos:1, team:"Team Alpha",  played:5, won:4, drawn:1, lost:0, gf:14, ga:6,  pts:13 },
+  { pos:2, team:"Team Crown",  played:5, won:3, drawn:1, lost:1, gf:12, ga:8,  pts:10 },
+  { pos:3, team:"Team Vantage",played:5, won:3, drawn:0, lost:2, gf:10, ga:9,  pts:9  },
+  { pos:4, team:"Team Ridge",  played:5, won:2, drawn:2, lost:1, gf:9,  ga:7,  pts:8  },
+  { pos:5, team:"Team Nova",   played:5, won:1, drawn:2, lost:2, gf:7,  ga:9,  pts:5  },
+  { pos:6, team:"Team Union",  played:5, won:0, drawn:2, lost:3, gf:5,  ga:14, pts:2  },
+];
+
+/* Gallery photos used in the top scrolling strips — swap files in /assets to change them */
+const GALLERY = [
+  { src:"assets/gallery-1.webp", tag:"Man of the Era" },
+  { src:"assets/gallery-2.webp", tag:"Dortmund's Duo" },
+  { src:"assets/gallery-3.webp", tag:"Foot Fungus" },
+  { src:"assets/gallery-4.webp", tag:"Euro Match Pitch" },
+  { src:"assets/gallery-5.webp", tag:"The Multiverse" },
+  { src:"assets/gallery-6.webp", tag:"Matchday" },
+  { src:"assets/gallery-7.webp", tag:"Euro 2024" },
+];
+
+/* ================= DASHBOARD PANELS (all rendered at once, no carousel) ================= */
+const PANELS = [
+  { id:"fixtures",    icon:"📅", label:"Fixtures",           cls:"c-fixtures" },
+  { id:"results",     icon:"⚽", label:"Results",             cls:"c-results" },
+  { id:"teams",       icon:"🛡️", label:"List of Teams",       cls:"c-teams" },
+  { id:"scorers",     icon:"🥅", label:"Most Goal Scorers",   cls:"c-scorers" },
+  { id:"assists",     icon:"🎯", label:"Most Assists",        cls:"c-assists" },
+  { id:"cleansheets", icon:"🧤", label:"Most Clean Sheets",   cls:"c-cleansheets" },
+  { id:"table",       icon:"📊", label:"League Table",        cls:"c-table" },
+];
+
+function emptyNote(text){ return `<div class="empty-note">${text}</div>`; }
+
+function countFor(id){
+  if(id==="fixtures") return FIXTURES.length;
+  if(id==="results") return RESULTS.length;
+  if(id==="teams") return TEAMS.length;
+  if(id==="scorers") return TOP_SCORERS.length;
+  if(id==="assists") return TOP_ASSISTS.length;
+  if(id==="cleansheets") return CLEAN_SHEETS.length;
+  if(id==="table") return LEAGUE_TABLE.length;
+  return 0;
+}
+
+function pageBody(id){
+  if(id === "fixtures"){
+    if(FIXTURES.length === 0) return emptyNote("No upcoming fixtures yet.");
+    return `<div class="ticket-list">${FIXTURES.map(f=>`
+      <div class="ticket">
+        <div class="ticket-teams"><span>${f.home}</span><span class="vs">VS</span><span>${f.away}</span></div>
+        <div class="ticket-meta"><div class="t-date">${f.date}</div><div class="t-time">${f.time}</div></div>
+      </div>`).join('')}</div>`;
+  }
+  if(id === "results"){
+    if(RESULTS.length === 0) return emptyNote("No results yet.");
+    return `<div class="score-grid">${RESULTS.map(r=>`
+      <div class="score-tile">
+        <div class="s-date">${r.date}</div>
+        <div class="s-teams"><span>${r.home}</span><span>${r.away}</span></div>
+        <div class="s-score">${r.homeScore} – ${r.awayScore}</div>
+      </div>`).join('')}</div>`;
+  }
+  if(id === "teams"){
+    return `<div class="team-grid">${TEAMS.map(t=>`
+      <div class="team-card">
+        <div class="team-crest-icon">${t.name.replace('Team ','').slice(0,2).toUpperCase()}</div>
+        <div class="t-name">${t.name}</div>
+        <div class="t-meta">Founded ${t.founded} · ${t.players} Players</div>
+      </div>`).join('')}</div>`;
+  }
+  if(id === "scorers"){
+    if(TOP_SCORERS.length === 0) return emptyNote("Goal scoring stats will appear here once the season kicks off.");
+    return leaderList(TOP_SCORERS, 'goals');
+  }
+  if(id === "assists"){
+    if(TOP_ASSISTS.length === 0) return emptyNote("Assist stats will appear here once the season kicks off.");
+    return leaderList(TOP_ASSISTS, 'assists');
+  }
+  if(id === "cleansheets"){
+    if(CLEAN_SHEETS.length === 0) return emptyNote("Clean sheet stats will appear here once the season kicks off.");
+    return leaderList(CLEAN_SHEETS, 'cleanSheets');
+  }
+  if(id === "table"){
+    return `
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>Pts</th></tr></thead>
+        <tbody>${LEAGUE_TABLE.map(r=>`
+          <tr class="${r.pos<=1?'zone-top':''} ${r.pos>=LEAGUE_TABLE.length?'zone-bottom':''}">
+            <td class="rank">${r.pos}</td>
+            <td class="strong-cell">${r.team}</td>
+            <td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td>
+            <td>${r.gf}</td><td>${r.ga}</td>
+            <td class="strong-cell">${r.pts}</td>
+          </tr>`).join('')}</tbody>
+      </table>
+      </div>`;
+  }
+  return "";
+}
+
+function leaderList(arr, statKey){
+  return `<div class="leader-list">${arr.map(p=>`
+    <div class="leader-row">
+      <div class="leader-rank">${p.rank}</div>
+      <div class="leader-info"><div class="l-name">${p.player}</div><div class="l-team">${p.team}</div></div>
+      <div class="leader-stat">${p[statKey]}</div>
+    </div>`).join('')}</div>`;
+}
+
+/* ================= RENDER DASHBOARD (all cards at once) ================= */
+const dashGrid = document.getElementById('dash-grid');
+dashGrid.innerHTML = PANELS.map(p => `
+  <div class="dcard sr ${p.cls}" id="card-${p.id}">
+    <div class="dcard-head">
+      <h3>${p.icon} ${p.label}</h3>
+      <div class="dc-count">${countFor(p.id)}</div>
+    </div>
+    ${pageBody(p.id)}
+  </div>
+`).join('');
+
+/* scroll-reveal for dashboard cards */
+const srObserver = new IntersectionObserver((entries)=>{
+  entries.forEach((entry, i)=>{
+    if(entry.isIntersecting){
+      setTimeout(()=> entry.target.classList.add('in'), i * 70);
+      srObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold:0.12, rootMargin:"0px 0px -40px 0px" });
+document.querySelectorAll('.sr').forEach(el => srObserver.observe(el));
+
+function scrollToDash(){
+  document.getElementById('hub').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* ================= MARQUEE GALLERIES ================= */
+function buildMarquee(el, list, tiltStart){
+  const doubled = [...list, ...list]; // duplicate for seamless loop
+  el.innerHTML = doubled.map((g,i)=>{
+    const tilt = (i % 2 === 0 ? tiltStart : -tiltStart);
+    return `<div class="mq-card" style="--tilt:${tilt}deg"><img src="${g.src}" alt="${g.tag}" loading="lazy"><div class="mq-tag">${g.tag}</div></div>`;
+  }).join('');
+}
+buildMarquee(document.getElementById('mq-1'), GALLERY, 2.5);
+buildMarquee(document.getElementById('mq-2'), [...GALLERY].reverse(), 2);
+
+/* ================= LOADING SCREEN (kickoff sequence) ================= */
+window.addEventListener('load', () => {
+  const ring = document.getElementById('ring-fg');
+  const pctEl = document.getElementById('ls-pct');
+  const CIRC = 437;
+  let pct = 0;
+  const duration = 2600;
+  const startTime = performance.now();
+
+  function tick(now){
+    const t = Math.min(1, (now - startTime) / duration);
+    // ease-out cubic for a snappy finish
+    const eased = 1 - Math.pow(1 - t, 3);
+    pct = Math.round(eased * 100);
+    ring.style.strokeDashoffset = CIRC - eased * CIRC;
+    pctEl.textContent = String(pct).padStart(2,'0') + '%';
+    if(t < 1){
+      requestAnimationFrame(tick);
+    } else {
+      finishLoading();
+    }
+  }
+  requestAnimationFrame(tick);
+
+  function finishLoading(){
+    setTimeout(() => {
+      document.getElementById('kickoff-ring').classList.add('finish');
+      document.getElementById('ls-label-wrap').classList.add('finish');
+      document.getElementById('ls-flash').classList.add('pop');
+      setTimeout(() => {
+        document.getElementById('loading-screen').classList.add('hide');
+        document.getElementById('site-header').classList.add('show');
+        document.body.classList.add('site-revealed');
+      }, 380);
+    }, 260);
+  }
+});
+
+/* ================= PARTICLE BACKGROUND ================= */
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W,H,particles=[];
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+window.addEventListener('resize', resize);
+resize();
+const PCOUNT = Math.min(55, Math.floor(window.innerWidth/22));
+for(let i=0;i<PCOUNT;i++){
+  particles.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+0.5,vx:(Math.random()-0.5)*0.2,vy:(Math.random()-0.5)*0.2});
+}
+function drawParticles(){
+  ctx.clearRect(0,0,W,H);
+  for(const p of particles){
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(120,170,255,0.22)';ctx.fill();
+  }
+  requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+/* ================= FLOATING FOOTBALL ICONS ================= */
+const BALL_SVG = `<svg width="46" height="46" viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg"><circle cx="23" cy="23" r="20" fill="none" stroke="white" stroke-width="1.6"/><polygon points="23,13 30,18 27,26 19,26 16,18" fill="none" stroke="white" stroke-width="1.3"/></svg>`;
+const SHIELD_SVG = `<svg width="50" height="50" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg"><path d="M25 4 L44 12 V25 C44 36 36 44 25 48 C14 44 6 36 6 25 V12 Z" fill="none" stroke="white" stroke-width="1.6"/></svg>`;
+const TROPHY_SVG = `<svg width="48" height="48" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M15 8h18v12a9 9 0 0 1-18 0V8z" fill="none" stroke="white" stroke-width="1.6"/><line x1="24" y1="29" x2="24" y2="36" stroke="white" stroke-width="1.6"/><line x1="16" y1="42" x2="32" y2="42" stroke="white" stroke-width="1.6"/></svg>`;
+const WHISTLE_SVG = `<svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg"><circle cx="15" cy="26" r="9" fill="none" stroke="white" stroke-width="1.5"/><path d="M20 20 L34 9 L34 16 L26 22" fill="none" stroke="white" stroke-width="1.5"/></svg>`;
+
+const field = document.getElementById('icon-field');
+const ICONS = [BALL_SVG, SHIELD_SVG, TROPHY_SVG, WHISTLE_SVG];
+const ICOUNT = Math.min(20, Math.floor(window.innerWidth/60));
+for(let i=0;i<ICOUNT;i++){
+  const el = document.createElement('div');
+  el.className='float-icon';
+  el.innerHTML = ICONS[i % ICONS.length];
+  const size = 38 + Math.random()*54;
+  el.style.width = size+'px';
+  el.style.height = size+'px';
+  el.style.left = Math.random()*100+'%';
+  el.style.top = Math.random()*100+'%';
+  el.style.opacity = (0.08 + Math.random()*0.12).toFixed(2);
+  el.style.filter = 'blur(1px)';
+  el.style.animationDuration = (14 + Math.random()*14)+'s';
+  el.style.animationDelay = (Math.random()*-20)+'s';
+  field.appendChild(el);
+}
+</script>
+</body>
+</html>
